@@ -5727,6 +5727,38 @@
       window.showDetail = showDetail;
       window.showList = showList;
 
+      // Use delegated events for both list layouts. Rows/cards are re-created by
+      // renderList(), so bind once to their stable containers.
+      const projectTableBody = $("listBody");
+      const projectGrid = $("listGrid");
+
+      if (projectTableBody && !projectTableBody.dataset.detailClickBound) {
+        projectTableBody.dataset.detailClickBound = "true";
+        projectTableBody.addEventListener("click", (event) => {
+          const row = event.target.closest("tr[data-project-id]");
+          if (!row || !projectTableBody.contains(row)) return;
+          showDetail(row.dataset.projectId);
+        });
+      }
+
+      if (projectGrid && !projectGrid.dataset.detailClickBound) {
+        projectGrid.dataset.detailClickBound = "true";
+        projectGrid.addEventListener("click", (event) => {
+          // Inner card controls (favourite / image navigation) must not open detail.
+          if (event.target.closest("button, a, input, select, textarea, label")) return;
+          const card = event.target.closest(".ypc-card[data-property-id]");
+          if (!card || !projectGrid.contains(card)) return;
+          showDetail(card.dataset.propertyId);
+        });
+        projectGrid.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          const card = event.target.closest(".ypc-card[data-property-id]");
+          if (!card || !projectGrid.contains(card)) return;
+          event.preventDefault();
+          showDetail(card.dataset.propertyId);
+        });
+      }
+
       // Fields that drive conditional showIf — when changed, re-render
       const TRIGGER_FIELDS = new Set([
         "propType",
@@ -6738,7 +6770,8 @@
           area: area,
           badge: badge,
           desc: p.description || "",
-          onClick: "showDetail('" + p.id + "')",
+          // Project navigation is handled by delegated click events on #listGrid.
+          // Do not inject an inline handler into the shared Property Card renderer.
         });
       }
 
@@ -6782,7 +6815,7 @@
         tbody.innerHTML = pageItems
           .map(
             (p) => `
-          <tr onclick="showDetail('${p.id}')">
+          <tr data-project-id="${escAttr(p.id)}" style="cursor:pointer">
             <td>
               <div style="display:flex;align-items:center;gap:10px">
                 <div style="width:40px;height:32px;border-radius:var(--r-sm);background:var(--color-primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0">
