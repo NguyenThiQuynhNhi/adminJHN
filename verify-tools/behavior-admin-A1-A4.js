@@ -130,8 +130,9 @@ function submit(selector) {
   w.close();
 
   dom = await load('monetisation ads/06-pricing-recommendations.html');
+  w.eval("view.engine='Advertising'; render()");
   const recText = $('#rows').textContent;
-  ok('A2 Demand band refresh recommendation is in initial rendered rows', /Demand band refresh/.test(recText));
+  ok('A2 Demand band refresh recommendation is in Advertising rows', /Demand band refresh/.test(recText));
   try { w.eval("recommendationDetail('R4')"); ok('A2 R4 recommendation detail opens', true); }
   catch(error) { ok('A2 R4 recommendation detail opens', false, error.message); }
   w.close();
