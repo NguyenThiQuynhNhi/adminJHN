@@ -1,0 +1,146 @@
+const { JSDOM, VirtualConsole } = require('jsdom');
+const BASE = 'http://127.0.0.1:8765/';
+const results = [];
+let w;
+const $ = selector => w.document.querySelector(selector);
+const ok = (name, condition, detail='') => results.push([condition ? 'PASS' : 'FAIL', name, detail]);
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function load(path) {
+  const errors = [], console = new VirtualConsole();
+  console.on('jsdomError', e => {
+    const message = (e.detail && e.detail.message) || e.message;
+    if (!/Could not load link/.test(message)) errors.push(message);
+  });
+  const dom = await JSDOM.fromURL(BASE + encodeURI(path), {
+    runScripts:'dangerously', resources:'usable', pretendToBeVisual:true, virtualConsole:console,
+    beforeParse(window) {
+      window.structuredClone = value => JSON.parse(JSON.stringify(value));
+      window.HTMLDialogElement.prototype.showModal = function(){ this.setAttribute('open',''); };
+      window.HTMLDialogElement.prototype.close = function(){ this.removeAttribute('open'); };
+    }
+  });
+  await wait(850);
+  w = dom.window; dom.runtimeErrors = errors; return dom;
+}
+function submit(selector) {
+  const form = $(selector);
+  if (!form) throw new Error('Missing form: ' + selector);
+  form.dispatchEvent(new w.Event('submit', {bubbles:true, cancelable:true}));
+}
+(async()=>{
+  let dom = await load('monetisation ads/04-ad-pricing-management.html');
+  const E = source => w.eval(source);
+
+  ok('A1 no CPM slots', E("db.slots.every(s=>s.mode!=='CPM')"));
+  ok('A1 Band slots exist for product types 4, 5, 6', E("[3,4,5].every(p=>db.slots.some(s=>s.product===p&&s.mode==='Band'))"));
+  ok('A1 product types 1, 2, 3, 7 remain Monthly', E("[0,1,2,6].every(p=>db.slots.filter(s=>s.product===p).every(s=>s.mode==='Monthly'))"));
+  for (const product of [3,4,5]) {
+    E('view.product='+product+';renderRows()');
+    const text = $('#rows').textContent;
+    ok('A1 Band inventory type '+product+' displays monthly demand band, no impressions',
+      /\/ month · Demand band 3/.test(text) && !/impressions/i.test(text));
+  }
+  const bandId = E("db.slots.find(s=>s.mode==='Band').id");
+  E("editSlot('"+bandId+"')");
+  let editor = $('#editor').innerHTML;
+  ok('A1 Band editor rate is read-only; no pricing model/calendar',
+    /Monthly rate \\(calculated\\)/.test(editor) &&
+    !/Pricing model|Mode change|Price calendar|name="rate"/.test(editor));
+  ok('A1 Band editor retains capacity and availability',
+    /concurrent accounts/.test(editor) && /Availability/.test(editor));
+
+  const monthlyId = E("db.slots.find(s=>s.mode==='Monthly'&&s.product===0).id");
+  E("editSlot('"+monthlyId+"')");
+  editor = $('#editor').innerHTML;
+  ok('A1 Monthly editor retains price calendar and future ranges',
+    /Price calendar/.test(editor) && /Future price ranges/.test(editor));
+  const beforeRanges = E("db.slots.find(s=>s.id==='"+monthlyId+"').ranges.length");
+  try {
+    $('#editor form [name=start]').value='2026-10-02';
+    $('#editor form [name=end]').value='2026-10-31';
+    submit('#editor form'); await wait(100);
+    if ($('#confirm form')) submit('#confirm form');
+    await wait(100);
+    const afterRanges = E("db.slots.find(s=>s.id==='"+monthlyId+"').ranges.length");
+    ok('A1 Monthly slot can save a future price range', afterRanges===beforeRanges+1,
+      beforeRanges+' -> '+afterRanges);
+  } catch(error) { ok('A1 Monthly slot can save a future price range', false, error.message); }
+
+  E("settingsEditor('ads')");
+  editor = $('#editor').innerHTML;
+  ok('A2 demand-band settings fields exist',
+    /Demand-band pricing/.test(editor) && /demand_base_sponsored/.test(editor) &&
+    /demand_band_min_5/.test(editor) && /demand_rank_2/.test(editor) && /demand_minSearches/.test(editor));
+  ok('A2 legacy discount and hometown settings remain',
+    /name="discount1"/.test(editor) && /name="hometown"/.test(editor));
+  ok('A3 Keep/CV locked on; IMP/CL controls; derived metrics auto',
+    /Keep \\(locked on\\)/.test(editor) && /Always on/.test(editor) &&
+    /metricVisibilityReview\\('paid','IMP'\\)/.test(editor) && /Auto \\(off\\)/.test(editor));
+  try {
+    $('#editor form [name=demand_base_sponsored]').value='96000';
+    submit('#editor form'); await wait(100);
+    submit('#confirm form'); await wait(100);
+    ok('A2 demand-band base rate persists', E("db.settings.demandBand.base.sponsored")===96000);
+    ok('A2 existing settings remain intact', E("db.settings.discount2")===2 && E("db.settings.hometown")===10);
+    ok('A2 settings save writes audit record', E("db.audit[0].action")!==undefined, E("db.audit[0].action"));
+  } catch(error) { ok('A2 demand-band settings save', false, error.message); }
+
+  E("metricVisibilityReview('paid','IMP')");
+  let confirmation = $('#confirm').innerHTML;
+  ok('A3 enabling IMP requests typed CONFIRM and displays warning',
+    /Type CONFIRM/.test(confirmation) && /reveal actual performance data to all eligible accounts/.test(confirmation));
+  submit('#confirm form'); await wait(100);
+  ok('A3 empty CONFIRM does not enable IMP', E("db.settings.metricVisibility.paid.IMP")===false);
+  $('#confirm [name=confirmWord]').value='CONFIRM';
+  submit('#confirm form'); await wait(100);
+  ok('A3 exact CONFIRM enables IMP', E("db.settings.metricVisibility.paid.IMP")===true);
+  ok('A3 organic IMP setting is unchanged', E("db.settings.metricVisibility.organic.IMP")===false);
+  ok('A3 legacy visible setting remains', E("'visible' in db.settings"));
+  E("metricVisibilityReview('paid','IMP')");
+  ok('A3 disabling metric does not request typed CONFIRM', !/Type CONFIRM/.test($('#confirm').innerHTML));
+  ok('page 04 has no runtime errors', dom.runtimeErrors.length===0, dom.runtimeErrors.join(' | '));
+  w.close();
+
+  dom = await load('monetisation ads/03-addon-cart-management.html');
+  const E3 = source => w.eval(source);
+  const rows = $('#rows').textContent;
+  ok('A4 retired CRM Enhancement Standard is hidden from catalog', !/CRM Enhancement — Standard/.test(rows));
+  ok('A4 CRM Enhancement Premium remains in catalog', /CRM Enhancement — Premium/.test(rows));
+  ok('A4 Storage Add-on is listed', /Storage Add-on/.test(rows));
+  ok('A4 retired A5 remains in data with its original name', E3("db.addons.find(a=>a.id==='A5').name")==='CRM Enhancement — Standard' &&
+    E3("db.addons.find(a=>a.id==='A5').status")==='Retired');
+  ok('A4 all add-on volume factors are [1,1,1]', E3("db.addons.every(a=>JSON.stringify(a.volume)==='[1,1,1]')"));
+  const visibleIds = E3("db.addons.filter(a=>a.status!=='Retired').map(a=>a.id)");
+  let configureCorrect = true;
+  for (const id of visibleIds) {
+    E3("editAddon('"+id+"')");
+    const name = E3("db.addons.find(a=>a.id==='"+id+"').name");
+    if (!$('#editor').textContent.includes(name)) configureCorrect = false;
+  }
+  ok('A4 Configure opens the matching add-on by stable ID for every visible row', configureCorrect, visibleIds.join(','));
+  const a5Label = E3("typeof objectLabel==='function'?objectLabel('Cart','A5'):'missing objectLabel'");
+  ok('A4 retired add-on transaction still resolves original name', /CRM Enhancement/.test(String(a5Label)), String(a5Label));
+  ok('page 03 has no runtime errors', dom.runtimeErrors.length===0, dom.runtimeErrors.join(' | '));
+  w.close();
+
+  dom = await load('monetisation ads/06-pricing-recommendations.html');
+  const recText = $('#rows').textContent;
+  ok('A2 Demand band refresh recommendation is in initial rendered rows', /Demand band refresh/.test(recText));
+  try { w.eval("recommendationDetail('R4')"); ok('A2 R4 recommendation detail opens', true); }
+  catch(error) { ok('A2 R4 recommendation detail opens', false, error.message); }
+  w.close();
+
+  dom = await load('monetisation ads/10-operations-finance-control.html');
+  try { w.eval('visibilityReview()'); ok('A3 Operations visibility review opens', true); }
+  catch(error) { ok('A3 Operations visibility review opens', false, error.message); }
+  const operationsText = w.document.body.textContent.replace(/\\s+/g,' ');
+  ok('A3 Operations no longer exposes global visibility controls',
+    !/Hide detailed figures|Show detailed figures/.test(operationsText));
+  ok('A6 estimated impressions remains until WP-A6', /estimated impressions/.test(operationsText));
+  w.close();
+
+  results.forEach(([status,name,detail])=>console.log(status+'  '+name+(detail?' ['+detail+']':'')));
+  const failures = results.filter(row=>row[0]==='FAIL').length;
+  console.log('\\n'+(results.length-failures)+'/'+results.length+' PASS, '+failures+' FAIL');
+  if (failures) process.exitCode=1;
+})().catch(error=>{ console.error('TEST HARNESS ERROR',error); process.exit(1); });
