@@ -39,6 +39,8 @@ Hai lệnh trên chạy độc lập. Không truyền tên `behavior-admin-A1-A4
 - Test jsdom không thay thế kiểm tra bằng Chrome thật.
 - Với mỗi WP mới, tạo file test riêng, giữ nguyên test A1-A4 để chạy hồi quy. Chỉ gắn nhãn PASS khi assertion thực sự chạy thành công; các kiểm tra trực quan vẫn cần nghiệm thu trình duyệt.
 
+**Quy tắc seed:** Tăng schemaVersion mỗi khi đổi dữ liệu seed, nếu không trình duyệt đã dùng bản cũ sẽ không thấy thay đổi.
+
 ## Lưu ý localStorage
 
 Bản code mới dùng `schemaVersion` trong seed. Dữ liệu lưu từ build cũ không có version tương thích sẽ được thay bằng seed mới khi trang khởi tạo. Test phải mở trang trong origin sạch hoặc tự thiết lập dữ liệu cũ **trước khi** script ứng dụng khởi tạo; không chỉ ghi localStorage sau khi trang đã chạy.
