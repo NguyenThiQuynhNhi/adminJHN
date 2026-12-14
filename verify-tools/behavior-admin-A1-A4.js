@@ -174,7 +174,18 @@ function submit(selector) {
     String(revenueAfter-revenueBefore));
   ok('A5 existing capture reconciliation compares gross to booking gross',
     !E5("incidents().some(i=>i.type==='Charge / locked price mismatch'&&i.object==='AD-10231')"));
-  E5("settingsEditor('tax')");
+  const txHtml = E5("transactionTable([db.transactions.find(t=>t.object==='AD-10245'&&t.event==='Capture')])");
+  ok('A5 Transactions table exposes Net, Tax and Total columns',
+    /Net/.test(txHtml) && /Tax/.test(txHtml) && /Total/.test(txHtml));
+  ok('A5 Booking Approvals page has no runtime errors', dom.runtimeErrors.length===0, dom.runtimeErrors.join(' | '));
+  w.close();
+
+  dom = await load('monetisation ads/10-operations-finance-control.html');
+  const E5Settings = source => w.eval(source);
+  E5Settings("view.tab='monitor';render()");
+  ok('A5 Operations Settings exposes Consumption tax entry',
+    /Settings/.test(w.document.body.textContent) && /Consumption tax/.test(w.document.body.textContent));
+  E5Settings("settingsEditor('tax')");
   ok('A5 Settings contains Consumption tax group and all three fields',
     /Consumption tax/.test($('#editor').textContent) && !!$('#editor [name=tax_rate]') &&
     !!$('#editor [name=tax_effective]') && !!$('#editor [name=tax_rounding]'));
@@ -184,9 +195,9 @@ function submit(selector) {
   submit('#editor form'); await wait(80);
   ok('A5 tax settings save asks for confirmation', /Save configuration/.test($('#confirm').textContent));
   submit('#confirm form'); await wait(100);
-  ok('A5 tax rate saves and writes audit', E5("db.settings.tax.rate")===8 &&
-    E5("db.audit[0].object")==='Consumption tax');
-  ok('A5 Booking Approvals page has no runtime errors', dom.runtimeErrors.length===0, dom.runtimeErrors.join(' | '));
+  ok('A5 tax rate saves and writes audit', E5Settings("db.settings.tax.rate")===8 &&
+    E5Settings("db.audit[0].object")==='Consumption tax');
+  ok('A5 Operations Settings page has no runtime errors', dom.runtimeErrors.length===0, dom.runtimeErrors.join(' | '));
 
   w.close();
 
