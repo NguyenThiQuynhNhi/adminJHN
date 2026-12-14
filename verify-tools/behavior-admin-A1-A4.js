@@ -131,6 +131,7 @@ function submit(selector) {
 
   dom = await load('monetisation ads/06-pricing-recommendations.html');
   w.eval("view.engine='Advertising'; render()");
+  w.eval("view.engine='Advertising'; render()");
   const recText = $('#rows').textContent;
   ok('A2 Demand band refresh recommendation is in Advertising rows', /Demand band refresh/.test(recText));
   try { w.eval("recommendationDetail('R4')"); ok('A2 R4 recommendation detail opens', true); }
@@ -143,7 +144,7 @@ function submit(selector) {
   const operationsText = w.document.body.textContent.replace(/\s+/g,' ');
   ok('A3 Operations no longer exposes global visibility controls',
     !/Hide detailed figures|Show detailed figures/.test(operationsText));
-  ok('A6 estimated impressions remains until WP-A6', /estimated impressions/.test(operationsText));
+  ok('A6 Operations no longer shows estimated impressions', !/estimated impressions/i.test(operationsText));
   w.close();
 
   dom = await load('monetisation ads/04-ad-pricing-management.html', {
@@ -152,8 +153,81 @@ function submit(selector) {
   });
   const migrated = w.eval("db.schemaVersion===2 && db.slots.every(s=>s.mode!=='CPM')");
   const persisted = JSON.parse(w.localStorage.getItem('yuushi-cms-v1'));
-  ok('Old localStorage schema is replaced with current seed', migrated && persisted.schemaVersion===2,
+  ok('Old localStorage schema is replaced with current seed', migrated && persisted.schemaVersion===5,
     'schemaVersion='+persisted.schemaVersion);
+  w.close();
+
+  dom = await load('monetisation ads/05-booking-approvals.html');
+  const E5 = source => w.eval(source);
+  const revenueBefore = E5("db.transactions.filter(t=>recognized(t)&&inPeriod(t)).reduce((a,t)=>a+(t.net??t.amount),0)");
+  E5("approveBooking('AD-10245')");
+  ok('A5 AD-10245 approval confirmation shows ¥117,590', /¥117,590/.test($('#confirm').textContent));
+  ok('A5 approval confirmation breaks down net ¥106,900 and tax ¥10,690',
+    /¥106,900 excl\. tax/.test($('#confirm').textContent) && /¥10,690 tax/.test($('#confirm').textContent));
+  submit('#confirm form'); await wait(120);
+  const capture = E5("db.transactions.find(t=>t.object==='AD-10245'&&t.event==='Capture')");
+  ok('A5 Capture stores Net 106,900 / Tax 10,690 / Total 117,590',
+    !!capture && capture.net===106900 && capture.tax===10690 && capture.amount===117590,
+    capture?JSON.stringify({net:capture.net,tax:capture.tax,total:capture.amount}):'Capture missing');
+  const revenueAfter = E5("db.transactions.filter(t=>recognized(t)&&inPeriod(t)).reduce((a,t)=>a+(t.net??t.amount),0)");
+  ok('A5 revenue increases by exactly 106,900 net', revenueAfter-revenueBefore===106900,
+    String(revenueAfter-revenueBefore));
+  E5("settingsEditor('tax')");
+  ok('A5 Settings contains Consumption tax group and all three fields',
+    /Consumption tax/.test($('#editor').textContent) && !!$('#editor [name=tax_rate]') &&
+    !!$('#editor [name=tax_effective]') && !!$('#editor [name=tax_rounding]'));
+  $('#editor [name=tax_rate]').value='8';
+  $('#editor [name=tax_effective]').value='2026-10-01';
+  $('#editor [name=tax_rounding]').value='nearest';
+  submit('#editor form'); await wait(80);
+  ok('A5 tax settings save asks for confirmation', /Save configuration/.test($('#confirm').textContent));
+  submit('#confirm form'); await wait(100);
+  ok('A5 tax rate saves and writes audit', E5("db.settings.tax.rate")===8 &&
+    E5("db.audit[0].object")==='Consumption tax');
+
+  w.close();
+
+  dom = await load('monetisation ads/08-dashboard.html');
+  const dashboardText = w.document.body.textContent;
+  ok('A6 Dashboard 08 has no estimated impressions text', !/estimated impressions/i.test(dashboardText));
+  w.eval("deliveryDetail()");
+  ok('A6 delivery incident shows Rotation fairness shares and formula',
+    /Actual share/.test($('#editor').textContent) &&
+    /Expected equal share/.test($('#editor').textContent) &&
+    /Rotation fairness %/.test($('#editor').textContent) &&
+    /actual share of impressions/.test($('#editor').textContent));
+  ok('A6 delivery incident states it is operational only',
+    /Internal operational signal only/.test($('#editor').textContent));
+  w.close();
+
+  dom = await load('monetisation ads/06-pricing-recommendations.html');
+  w.eval("view.engine='Advertising';render();recommendationDetail('R4')");
+  const a7Detail = $('#editor').textContent;
+  ok('A7 recommendation detail uses Prior-month searches and removes impression metrics',
+    /Prior-month searches/.test(a7Detail) &&
+    !/Impressions|Clicks|CTR/.test(a7Detail));
+  w.close();
+
+  dom = await load('monetisation ads/05-booking-approvals.html');
+  const E8 = source => w.eval(source);
+  const firstPending = $('#rows tbody tr:first-child td')?.textContent;
+  ok('A8 Pending Review bookings are sorted to the top by nearest deadline',
+    firstPending==='AD-10245', firstPending||'No first row');
+  E8("db.bookings.find(b=>b.id==='AD-10248').deadline='2026-09-14';render()");
+  ok('A8 overdue Pending Review booking becomes Rejected (Timeout)',
+    E8("db.bookings.find(b=>b.id==='AD-10248').status")==='Rejected (Timeout)');
+  ok('A8 timeout creates one successful Advertising Release and audit event',
+    E8("db.transactions.filter(t=>t.object==='AD-10248'&&t.event==='Release'&&t.status==='Succeeded').length")===1 &&
+    E8("db.audit.some(a=>a.action==='ad_booking_timeout'&&a.object==='AD-10248')"));
+  E8("bookingDetail('AD-10260')");
+  ok('A8 unpublished listing warning is displayed and Approve is disabled',
+    /The promoted listing is no longer published/.test($('#editor').textContent) &&
+    !!$('#editor button[disabled]'));
+  E8("rejectBooking('AD-10245')");
+  submit('#confirm form'); await wait(80);
+  ok('A8 Reject without a reason is blocked',
+    E8("db.bookings.find(b=>b.id==='AD-10245').status")==='Pending Review' &&
+    /Select a reason/.test($('#confirmError').textContent));
   w.close();
 
   results.forEach(([status,name,detail])=>console.log(status+'  '+name+(detail?' ['+detail+']':'')));
