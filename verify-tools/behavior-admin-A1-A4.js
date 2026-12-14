@@ -172,6 +172,8 @@ function submit(selector) {
   const revenueAfter = E5("db.transactions.filter(t=>recognized(t)&&inPeriod(t)).reduce((a,t)=>a+(t.net??t.amount),0)");
   ok('A5 revenue increases by exactly 106,900 net', revenueAfter-revenueBefore===106900,
     String(revenueAfter-revenueBefore));
+  ok('A5 existing capture reconciliation compares gross to booking gross',
+    !E5("incidents().some(i=>i.type==='Charge / locked price mismatch'&&i.object==='AD-10231')"));
   E5("settingsEditor('tax')");
   ok('A5 Settings contains Consumption tax group and all three fields',
     /Consumption tax/.test($('#editor').textContent) && !!$('#editor [name=tax_rate]') &&
@@ -184,6 +186,7 @@ function submit(selector) {
   submit('#confirm form'); await wait(100);
   ok('A5 tax rate saves and writes audit', E5("db.settings.tax.rate")===8 &&
     E5("db.audit[0].object")==='Consumption tax');
+  ok('A5 Booking Approvals page has no runtime errors', dom.runtimeErrors.length===0, dom.runtimeErrors.join(' | '));
 
   w.close();
 
@@ -198,6 +201,7 @@ function submit(selector) {
     /actual share of impressions/.test($('#editor').textContent));
   ok('A6 delivery incident states it is operational only',
     /Internal operational signal only/.test($('#editor').textContent));
+  ok('A6 Dashboard page has no runtime errors', dom.runtimeErrors.length===0, dom.runtimeErrors.join(' | '));
   w.close();
 
   dom = await load('monetisation ads/06-pricing-recommendations.html');
@@ -206,6 +210,7 @@ function submit(selector) {
   ok('A7 recommendation detail uses Prior-month searches and removes impression metrics',
     /Prior-month searches/.test(a7Detail) &&
     !/Impressions|Clicks|CTR/.test(a7Detail));
+  ok('A7 Pricing Recommendations page has no runtime errors', dom.runtimeErrors.length===0, dom.runtimeErrors.join(' | '));
   w.close();
 
   dom = await load('monetisation ads/05-booking-approvals.html');
@@ -225,9 +230,11 @@ function submit(selector) {
     !!$('#editor button[disabled]'));
   E8("rejectBooking('AD-10245')");
   submit('#confirm form'); await wait(80);
+  ok('A8 Reject offers the new unavailable-listing reason', /Promoted listing no longer available/.test($('#confirm').textContent));
   ok('A8 Reject without a reason is blocked',
     E8("db.bookings.find(b=>b.id==='AD-10245').status")==='Pending Review' &&
     /Select a reason/.test($('#confirmError').textContent));
+  ok('A8 Booking Approvals page has no runtime errors', dom.runtimeErrors.length===0, dom.runtimeErrors.join(' | '));
   w.close();
 
   results.forEach(([status,name,detail])=>console.log(status+'  '+name+(detail?' ['+detail+']':'')));
