@@ -29,7 +29,7 @@ const pages = process.argv.slice(2);
         }
       });
       await new Promise(resolve => setTimeout(resolve, 900));
-      const text = (dom.window.document.body.textContent || '').replace(/\\s+/g, ' ');
+      const text = (dom.window.document.body.textContent || '').replace(/\s+/g, ' ');
       const flags = ['CPM', '1,000 impressions', 'estimated impressions'].filter(term =>
         term === 'CPM' ? /CPM/i.test(text) : text.includes(term));
       console.log((errors.length ? 'ERR ' : 'ok  ') + page +
