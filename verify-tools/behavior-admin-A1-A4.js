@@ -218,21 +218,28 @@ function submit(selector) {
   const firstPending = $('#rows tbody tr:first-child td')?.textContent;
   ok('A8 Pending Review bookings are sorted to the top by nearest deadline',
     firstPending==='AD-10245', firstPending||'No first row');
-  E8("db.bookings.find(b=>b.id==='AD-10248').deadline='2026-09-14';render()");
-  ok('A8 overdue Pending Review booking becomes Rejected (Timeout)',
-    E8("db.bookings.find(b=>b.id==='AD-10248').status")==='Rejected (Timeout)');
+  const overdueData = E8("JSON.parse(JSON.stringify(db))");
+  overdueData.bookings.find(b=>b.id==='AD-10248').deadline='2026-09-14';
+  w.close();
+  dom = await load('monetisation ads/05-booking-approvals.html', overdueData);
+  const E8Reload = source => w.eval(source);
+  ok('A8 overdue Pending Review booking becomes Rejected (Timeout) on reload',
+    E8Reload("db.bookings.find(b=>b.id==='AD-10248').status")==='Rejected (Timeout)');
   ok('A8 timeout creates one successful Advertising Release and audit event',
-    E8("db.transactions.filter(t=>t.object==='AD-10248'&&t.event==='Release'&&t.status==='Succeeded').length")===1 &&
-    E8("db.audit.some(a=>a.action==='ad_booking_timeout'&&a.object==='AD-10248')"));
-  E8("bookingDetail('AD-10260')");
+    E8Reload("db.transactions.filter(t=>t.object==='AD-10248'&&t.event==='Release'&&t.status==='Succeeded').length")===1 &&
+    E8Reload("db.audit.some(a=>a.action==='ad_booking_timeout'&&a.object==='AD-10248')"));
+  E8Reload("render()");
+  ok('A8 rerender does not duplicate timeout Release',
+    E8Reload("db.transactions.filter(t=>t.object==='AD-10248'&&t.event==='Release').length")===1);
+  E8Reload("bookingDetail('AD-10260')");
   ok('A8 unpublished listing warning is displayed and Approve is disabled',
     /The promoted listing is no longer published/.test($('#editor').textContent) &&
     !!$('#editor button[disabled]'));
-  E8("rejectBooking('AD-10245')");
+  E8Reload("rejectBooking('AD-10245')");
   submit('#confirm form'); await wait(80);
   ok('A8 Reject offers the new unavailable-listing reason', /Promoted listing no longer available/.test($('#confirm').textContent));
   ok('A8 Reject without a reason is blocked',
-    E8("db.bookings.find(b=>b.id==='AD-10245').status")==='Pending Review' &&
+    E8Reload("db.bookings.find(b=>b.id==='AD-10245').status")==='Pending Review' &&
     /Select a reason/.test($('#confirmError').textContent));
   ok('A8 Booking Approvals page has no runtime errors', dom.runtimeErrors.length===0, dom.runtimeErrors.join(' | '));
   w.close();
