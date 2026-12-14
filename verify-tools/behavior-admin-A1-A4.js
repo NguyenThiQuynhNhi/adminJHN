@@ -123,6 +123,9 @@ function submit(selector) {
   ok('A4 Configure opens the matching add-on by stable ID for every visible row', configureCorrect, visibleIds.join(','));
   const a5Label = E3("typeof objectLabel==='function'?objectLabel('Cart','A5'):'missing objectLabel'");
   ok('A4 retired add-on transaction still resolves original name', /CRM Enhancement/.test(String(a5Label)), String(a5Label));
+  E3("transactionDetail('TX-A4')");
+  ok('A4 TX-A4 transaction detail displays retired add-on original name',
+    /CRM Enhancement — Standard/.test($('#editor').textContent));
   ok('page 03 has no runtime errors', dom.runtimeErrors.length===0, dom.runtimeErrors.join(' | '));
   w.close();
 
