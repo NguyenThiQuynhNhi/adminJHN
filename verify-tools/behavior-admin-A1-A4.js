@@ -5,7 +5,7 @@ let w;
 const $ = selector => w.document.querySelector(selector);
 const ok = (name, condition, detail='') => results.push([condition ? 'PASS' : 'FAIL', name, detail]);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function load(path) {
+async function load(path, legacyData) {
   const errors = [], console = new VirtualConsole();
   console.on('jsdomError', e => {
     const message = (e.detail && e.detail.message) || e.message;
@@ -17,6 +17,7 @@ async function load(path) {
       window.structuredClone = value => JSON.parse(JSON.stringify(value));
       window.HTMLDialogElement.prototype.showModal = function(){ this.setAttribute('open',''); };
       window.HTMLDialogElement.prototype.close = function(){ this.removeAttribute('open'); };
+      if (legacyData) window.localStorage.setItem('yuushi-cms-v1', JSON.stringify(legacyData));
     }
   });
   await wait(850);
@@ -34,6 +35,8 @@ function submit(selector) {
   ok('A1 no CPM slots', E("db.slots.every(s=>s.mode!=='CPM')"));
   ok('A1 Band slots exist for product types 4, 5, 6', E("[3,4,5].every(p=>db.slots.some(s=>s.product===p&&s.mode==='Band'))"));
   ok('A1 product types 1, 2, 3, 7 remain Monthly', E("[0,1,2,6].every(p=>db.slots.filter(s=>s.product===p).every(s=>s.mode==='Monthly'))"));
+  ok('Sponsored Search Rank 1 rate is ¥95,000', E("db.slots.find(s=>s.product===3&&s.scope.endsWith('Rank 1')).rate")===95000);
+  ok('Sponsored Search Rank 2 rate applies 0.7 factor = ¥66,500', E("db.slots.find(s=>s.product===3&&s.scope.endsWith('Rank 2')).rate")===66500);
   for (const product of [3,4,5]) {
     E('view.product='+product+';renderRows()');
     const text = $('#rows').textContent;
@@ -44,7 +47,7 @@ function submit(selector) {
   E("editSlot('"+bandId+"')");
   let editor = $('#editor').innerHTML;
   ok('A1 Band editor rate is read-only; no pricing model/calendar',
-    /Monthly rate \\(calculated\\)/.test(editor) &&
+    /Monthly rate \(calculated\)/.test(editor) &&
     !/Pricing model|Mode change|Price calendar|name="rate"/.test(editor));
   ok('A1 Band editor retains capacity and availability',
     /concurrent accounts/.test(editor) && /Availability/.test(editor));
@@ -74,8 +77,8 @@ function submit(selector) {
   ok('A2 legacy discount and hometown settings remain',
     /name="discount1"/.test(editor) && /name="hometown"/.test(editor));
   ok('A3 Keep/CV locked on; IMP/CL controls; derived metrics auto',
-    /Keep \\(locked on\\)/.test(editor) && /Always on/.test(editor) &&
-    /metricVisibilityReview\\('paid','IMP'\\)/.test(editor) && /Auto \\(off\\)/.test(editor));
+    /Keep \(locked on\)/.test(editor) && /Always on/.test(editor) &&
+    /metricVisibilityReview\('paid','IMP'\)/.test(editor) && /Auto \(off\)/.test(editor));
   try {
     $('#editor form [name=demand_base_sponsored]').value='96000';
     submit('#editor form'); await wait(100);
@@ -133,14 +136,24 @@ function submit(selector) {
   dom = await load('monetisation ads/10-operations-finance-control.html');
   try { w.eval('visibilityReview()'); ok('A3 Operations visibility review opens', true); }
   catch(error) { ok('A3 Operations visibility review opens', false, error.message); }
-  const operationsText = w.document.body.textContent.replace(/\\s+/g,' ');
+  const operationsText = w.document.body.textContent.replace(/\s+/g,' ');
   ok('A3 Operations no longer exposes global visibility controls',
     !/Hide detailed figures|Show detailed figures/.test(operationsText));
   ok('A6 estimated impressions remains until WP-A6', /estimated impressions/.test(operationsText));
   w.close();
 
+  dom = await load('monetisation ads/04-ad-pricing-management.html', {
+    schemaVersion:1,
+    slots:[{id:'OLD-CPM', product:3, mode:'CPM', rate:1800}]
+  });
+  const migrated = w.eval("db.schemaVersion===2 && db.slots.every(s=>s.mode!=='CPM')");
+  const persisted = JSON.parse(w.localStorage.getItem('yuushi-cms-v1'));
+  ok('Old localStorage schema is replaced with current seed', migrated && persisted.schemaVersion===2,
+    'schemaVersion='+persisted.schemaVersion);
+  w.close();
+
   results.forEach(([status,name,detail])=>console.log(status+'  '+name+(detail?' ['+detail+']':'')));
   const failures = results.filter(row=>row[0]==='FAIL').length;
-  console.log('\\n'+(results.length-failures)+'/'+results.length+' PASS, '+failures+' FAIL');
+  console.log('\n'+(results.length-failures)+'/'+results.length+' PASS, '+failures+' FAIL');
   if (failures) process.exitCode=1;
 })().catch(error=>{ console.error('TEST HARNESS ERROR',error); process.exit(1); });
