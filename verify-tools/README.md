@@ -34,7 +34,7 @@ Hai lệnh trên chạy độc lập. Không truyền tên `behavior-admin-A1-A4
 ## Diễn giải
 
 - `load-pages.js`: nạp từng trang, báo `ok` hoặc `ERR`, đồng thời rà chuỗi `CPM`, `1,000 impressions`, `estimated impressions`.
-- `behavior-admin-A1-A4.js`: chạy các assertion hồi quy cho WP-A1 đến A4.
+- `behavior-admin-A1-A4.js`: chạy các assertion hồi quy cho WP-A1 đến A8, gồm A5 thuế/net/gross, A6 Rotation Fairness, A7 prior-month searches và A8 booking timeout/publish guard.
 - Assertion `Demand band refresh` có thể báo FAIL giả nếu recommendation đang ở tab không hiển thị. Chuyển sang tab Advertising và xác nhận lại.
 - Test jsdom không thay thế kiểm tra bằng Chrome thật.
 - Với mỗi WP mới, tạo file test riêng, giữ nguyên test A1-A4 để chạy hồi quy. Chỉ gắn nhãn PASS khi assertion thực sự chạy thành công; các kiểm tra trực quan vẫn cần nghiệm thu trình duyệt.
