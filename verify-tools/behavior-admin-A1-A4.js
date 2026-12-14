@@ -153,7 +153,7 @@ function submit(selector) {
   });
   const migrated = w.eval("db.schemaVersion===2 && db.slots.every(s=>s.mode!=='CPM')");
   const persisted = JSON.parse(w.localStorage.getItem('yuushi-cms-v1'));
-  ok('Old localStorage schema is replaced with current seed', migrated && persisted.schemaVersion===5,
+  ok('Old localStorage schema is replaced with current seed', migrated && persisted.schemaVersion===6,
     'schemaVersion='+persisted.schemaVersion);
   w.close();
 
