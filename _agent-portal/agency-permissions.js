@@ -116,6 +116,13 @@
             hasScope: false,
             actions: ["view", "edit"],
           },
+          {
+            key: "plans",
+            name: "Plans (subscription)",
+            desc: "View the Plans page, buy or upgrade a plan, cancel or keep a plan, confirm new terms, manage the payment card.",
+            hasScope: false,
+            actions: ["view", "subscribe_upgrade", "cancel_keep", "confirm_terms", "manage_cards"],
+          },
         ],
       };
 
@@ -152,6 +159,10 @@
         export: "Export",
         cancel: "Cancel",
         remove: "Remove",
+        subscribe_upgrade: "Buy / Upgrade",
+        cancel_keep: "Cancel / Keep Plan",
+        confirm_terms: "Confirm new terms",
+        manage_cards: "Manage payment cards",
       };
 
       // ============ ROLES ============
@@ -254,6 +265,7 @@
           actions: { view: true, edit: false },
         };
         p["billing"] = { scope: null, actions: { view: false, edit: false } };
+        p["plans"] = { scope: null, actions: { view: false, subscribe_upgrade: false, cancel_keep: false, confirm_terms: false, manage_cards: false } };
         return p;
       }
       function pmgrAccess() {
@@ -304,6 +316,7 @@
           actions: { view: true, edit: false },
         };
         p["billing"] = { scope: null, actions: { view: false, edit: false } };
+        p["plans"] = { scope: null, actions: { view: false, subscribe_upgrade: false, cancel_keep: false, confirm_terms: false, manage_cards: false } };
         return p;
       }
       function receptionAccess() {
@@ -359,6 +372,7 @@
           actions: { view: true, edit: false },
         };
         p["billing"] = { scope: null, actions: { view: false, edit: false } };
+        p["plans"] = { scope: null, actions: { view: false, subscribe_upgrade: false, cancel_keep: false, confirm_terms: false, manage_cards: false } };
         return p;
       }
 
