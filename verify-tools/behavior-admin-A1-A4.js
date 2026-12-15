@@ -151,10 +151,12 @@ function submit(selector) {
     schemaVersion:1,
     slots:[{id:'OLD-CPM', product:3, mode:'CPM', rate:1800}]
   });
-  const migrated = w.eval("db.schemaVersion===2 && db.slots.every(s=>s.mode!=='CPM')");
+  const currentSeedVersion = w.eval('seed.schemaVersion');
+  const migrated = w.eval("db.schemaVersion===seed.schemaVersion && db.slots.every(s=>s.mode!=='CPM')");
   const persisted = JSON.parse(w.localStorage.getItem('yuushi-cms-v1'));
-  ok('Old localStorage schema is replaced with current seed', migrated && persisted.schemaVersion===6,
-    'schemaVersion='+persisted.schemaVersion);
+  ok('Old localStorage schema is replaced with current seed',
+    migrated && persisted.schemaVersion===currentSeedVersion,
+    'schemaVersion='+persisted.schemaVersion+'; seed='+currentSeedVersion);
   w.close();
 
   dom = await load('monetisation ads/05-booking-approvals.html');
