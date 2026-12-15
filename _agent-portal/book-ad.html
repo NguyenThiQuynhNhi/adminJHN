@@ -911,6 +911,7 @@ body { background: var(--bg-page); min-height: 100vh; }
               <div class="small-note" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><span style="color:var(--status-danger-text)">■ Full / waitlist</span><span style="color:var(--status-warning-text)">■ Filling</span><span style="color:var(--gold)">■ Selected</span></div>
               <div class="small-note" style="margin-top:8px;color:var(--status-danger-text)" id="calendarFullRange"></div>
               <div id="fullDateAction" class="full-date-action hidden"></div>
+               <div class="small-note">All dates and times are Japan time (JST).</div>
             </div>
           </div>
         </div>
@@ -1061,15 +1062,24 @@ function selectDate(el){
   el.classList.add('cal-selected');
   document.querySelectorAll('#calendarGrid [aria-pressed]').forEach(day=>day.setAttribute('aria-pressed', String(day === el)));
   state.startDate=el.dataset.date;
-  document.getElementById('next3').disabled=false;
   const box=document.getElementById('fullDateAction');
   const full=el.classList.contains('cal-full');
+  document.getElementById('next3').disabled=full;
   box.classList.toggle('hidden',!full);
   if(full){
-    const message=el.dataset.fullRange+' is fully booked. You may join the waitlist if another agency’s booking is declined. A full refund will be issued if no slot becomes available.';
-    box.textContent=message;
+    const message=el.dataset.fullRange+' is fully booked. Join the waitlist to be notified if a space opens. No payment is taken when you join the waitlist.';
+    box.innerHTML='<div>'+message+'</div><button type="button" class="btn btn-outline" onclick="joinWaitlist()">Join waitlist</button>';
     showToast('Fully booked period',message,'warning');
   }
+}
+function joinWaitlist(){
+  const date=state.startDate;
+  if(!date)return;
+  showToast('Waitlist joined','You are on the waitlist for '+date+'. We will notify you in-app and by email if a space opens. The entry closes at the end of that date (Japan time).');
+  state.startDate=null;
+  calendarSelectedDate='';
+  document.querySelectorAll('#calendarGrid .cal-day').forEach(day=>{day.classList.remove('cal-selected');day.setAttribute('aria-pressed','false');});
+  document.getElementById('next3').disabled=true;
 }
 function selectedPlacement(){return [...placements.property,...placements.brand].find(x=>x.id===state.placement)}
 function homeMatch(){return state.placement==='sponsored' && (document.getElementById('cfgProperty')?.selectedIndex||0)===0}
