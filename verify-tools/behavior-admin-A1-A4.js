@@ -126,11 +126,12 @@ function submit(selector) {
   E3("transactionDetail('TX-A4')");
   ok('A4 TX-A4 transaction detail displays retired add-on original name',
     /CRM Enhancement — Standard/.test($('#editor').textContent));
+  ok('A4 TX-A4 transaction detail retains the original add-on ID',
+    /CRM Enhancement — Standard \(A5\)/.test($('#editor').textContent));
   ok('page 03 has no runtime errors', dom.runtimeErrors.length===0, dom.runtimeErrors.join(' | '));
   w.close();
 
   dom = await load('monetisation ads/06-pricing-recommendations.html');
-  w.eval("view.engine='Advertising'; render()");
   w.eval("view.engine='Advertising'; render()");
   const recText = $('#rows').textContent;
   ok('A2 Demand band refresh recommendation is in Advertising rows', /Demand band refresh/.test(recText));
@@ -155,8 +156,10 @@ function submit(selector) {
   const migrated = w.eval("db.schemaVersion===seed.schemaVersion && db.slots.every(s=>s.mode!=='CPM')");
   const persisted = JSON.parse(w.localStorage.getItem('yuushi-cms-v1'));
   ok('Old localStorage schema is replaced with current seed',
-    migrated && persisted.schemaVersion===currentSeedVersion,
-    'schemaVersion='+persisted.schemaVersion+'; seed='+currentSeedVersion);
+    migrated, 'db schemaVersion='+w.eval('db.schemaVersion')+'; seed='+currentSeedVersion);
+  ok('Migrated seed version is persisted to localStorage',
+    persisted.schemaVersion===currentSeedVersion,
+    'stored schemaVersion='+persisted.schemaVersion+'; seed='+currentSeedVersion);
   w.close();
 
   dom = await load('monetisation ads/05-booking-approvals.html');
