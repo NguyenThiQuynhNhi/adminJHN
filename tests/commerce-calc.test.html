@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CommerceCalc Test</title>
+  <style>
+    body{font:14px/1.5 Arial,sans-serif;margin:24px;color:#222}
+    h1{font-size:20px}table{border-collapse:collapse;width:100%;max-width:900px}
+    th,td{border:1px solid #ccc;padding:8px;text-align:left}
+    .pass{color:#16723a;font-weight:700}.fail{color:#b42318;font-weight:700}
+    #summary{margin:16px 0;font-weight:700}
+  </style>
+  <script src="../commerce-calc.js"></script>
+</head>
+<body>
+  <h1>CommerceCalc Test Results</h1>
+  <p id="summary">Running tests…</p>
+  <table>
+    <thead><tr><th>ID</th><th>Function</th><th>Expected</th><th>Actual</th><th>Result</th></tr></thead>
+    <tbody id="results"></tbody>
+  </table>
+  <script>
+    (function () {
+      'use strict';
+      const C = (typeof window !== 'undefined' ? window : globalThis).CommerceCalc;
+      const rows = [];
+      const add = (id, fn, expected, actual) => {
+        const pass = JSON.stringify(actual) === JSON.stringify(expected);
+        rows.push({id, fn, expected, actual, pass});
+      };
+      const pkg = (rate, count, discounts, home) => C.adPackage({
+        monthlyRates: Array(count).fill(rate), monthIndexPct: discounts,
+        hometownPct: home || 0, taxPct: 10
+      });
+      const totals = q => ({net:q.net,tax:q.tax,gross:q.gross});
+      add('V1','adPackage',{net:100000,tax:10000,gross:110000},totals(pkg(100000,1,[0])));
+      add('V2','adPackage',{net:198000,tax:19800,gross:217800},totals(pkg(100000,2,[0,2])));
+      add('V3','adPackage',{net:293000,tax:29300,gross:322300},totals(pkg(100000,3,[0,2,5])));
+      add('V4','adPackage',{months:[90000,88200,85500],net:263700,tax:26370,gross:290070},{months:pkg(100000,3,[0,2,5],10).months.map(m=>m.net),...totals(pkg(100000,3,[0,2,5],10))});
+      add('V5','adPackage',{months:[98000,96040,93100],net:287140,tax:28714,gross:315854},{months:pkg(98000,3,[0,2,5]).months.map(m=>m.net),...totals(pkg(98000,3,[0,2,5]))});
+      add('V6','adPackage',{months:[85500,83790,81225],net:250515,tax:25051,gross:275566},{months:pkg(95000,3,[0,2,5],10).months.map(m=>m.net),...totals(pkg(95000,3,[0,2,5],10))});
+      add('V7','upgradeQuote',{allowed:true,credit:36129,charge:65032,dueNet:28903,tax:2890,dueGross:31793,reason:null},C.upgradeQuote({oldPrice:70000,newPrice:126000,sameCycle:true,remainingFraction:16/31,taxPct:10}));
+      add('V8','upgradeQuote',{allowed:true,credit:220000,charge:495000,dueNet:275000,tax:27500,dueGross:302500,reason:null},C.upgradeQuote({oldPrice:240000,newPrice:540000,sameCycle:true,remainingFraction:11/12,taxPct:10}));
+      add('V9','upgradeQuote',{allowed:false,credit:220000,charge:50000,dueNet:-170000,tax:-17000,dueGross:-187000,reason:'Amount due must be greater than zero.'},C.upgradeQuote({oldPrice:240000,newPrice:50000,sameCycle:false,remainingFraction:11/12,taxPct:10}));
+      add('V10','classifyPlanChange','upgrade',C.classifyPlanChange({tier:2,cycleMonths:1},{tier:3,cycleMonths:12}));
+      add('V11','classifyPlanChange','upgrade',C.classifyPlanChange({tier:2,cycleMonths:1},{tier:2,cycleMonths:12}));
+      add('V12','classifyPlanChange','blocked',C.classifyPlanChange({tier:2,cycleMonths:12},{tier:2,cycleMonths:1}));
+      add('V13','classifyPlanChange','blocked',C.classifyPlanChange({tier:2,cycleMonths:12},{tier:3,cycleMonths:1}));
+      add('V14','classifyPlanChange','blocked',C.classifyPlanChange({tier:3,cycleMonths:1},{tier:2,cycleMonths:1}));
+      const body = document.getElementById('results');
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        [r.id,r.fn,JSON.stringify(r.expected),JSON.stringify(r.actual),r.pass?'PASS':'FAIL'].forEach((v,i)=>{
+          const td=document.createElement('td');td.textContent=v;
+          if(i===4)td.className=r.pass?'pass':'fail';tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+      const passed=rows.filter(r=>r.pass).length, failed=rows.length-passed;
+      document.getElementById('summary').textContent=passed+'/'+rows.length+' PASS, '+failed+' FAIL';
+      document.title='CommerceCalc Test · '+passed+'/'+rows.length+' PASS';
+    })();
+  </script>
+</body>
+</html>
