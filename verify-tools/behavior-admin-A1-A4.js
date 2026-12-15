@@ -238,9 +238,10 @@ function submit(selector) {
   const E8Reload = source => w.eval(source);
   ok('A8 overdue Pending Review booking becomes Rejected (Timeout) on reload',
     E8Reload("db.bookings.find(b=>b.id==='AD-10248').status")==='Rejected (Timeout)');
-  ok('A8 timeout creates one successful Advertising Release and audit event',
+  ok('A8 timeout creates one Release and audit event; expired booking has no Approve action',
     E8Reload("db.transactions.filter(t=>t.object==='AD-10248'&&t.event==='Release'&&t.status==='Succeeded').length")===1 &&
-    E8Reload("db.audit.some(a=>a.action==='ad_booking_timeout'&&a.object==='AD-10248')"));
+    E8Reload("db.audit.some(a=>a.action==='ad_booking_timeout'&&a.object==='AD-10248')") &&
+    E8Reload("(function(){bookingDetail('AD-10248');const noButton=!$('#editor').querySelector('button.btn.primary');let blocked=false;try{approveBooking('AD-10248')}catch(e){blocked=true}return noButton&&blocked&&!$('#confirm').open})()"));
   E8Reload("render()");
   ok('A8 rerender does not duplicate timeout Release',
     E8Reload("db.transactions.filter(t=>t.object==='AD-10248'&&t.event==='Release').length")===1);
