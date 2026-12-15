@@ -876,11 +876,10 @@ body { background: var(--bg-page); min-height: 100vh; }
 
   <div class="wizard-progress" id="wizardProgress">
     <div class="wizard-pill active" data-step="1">1 · Promote</div>
-    <div class="wizard-pill" data-step="2">2 · Placement</div>
-    <div class="wizard-pill" data-step="3">3 · Slot & date</div>
-    <div class="wizard-pill" data-step="4">4 · Package</div>
-    <div class="wizard-pill" data-step="5">5 · Creative</div>
-    <div class="wizard-pill" data-step="6">6 · Review</div>
+    <div class="wizard-pill" data-step="2">2 · Placement & date</div>
+    <div class="wizard-pill" data-step="3">3 · Package</div>
+    <div class="wizard-pill" data-step="4">4 · Creative</div>
+    <div class="wizard-pill" data-step="5">5 · Review</div>
   </div>
 
   <div class="wizard-panel">
@@ -896,11 +895,12 @@ body { background: var(--bg-page); min-height: 100vh; }
     <section class="wizard-step-pane" data-pane="2">
       <div class="page-header" style="margin-bottom:16px"><div class="page-title" style="font-size:18px">Select placement</div><div class="page-sub">Only placements valid for the promotion target selected in Step 1 are shown.</div></div>
       <div class="placement-grid" id="placementGrid"></div>
-      <div class="wizard-footer"><button class="btn btn-ghost" onclick="goStep(1)">← Back</button><div class="right"><button class="btn btn-primary" id="next2" disabled onclick="buildConfig();goStep(3)">Continue</button></div></div>
+      <div class="wizard-footer"><button class="btn btn-ghost" onclick="goStep(1)">← Back</button><div class="right"><button class="btn btn-primary" id="next2" disabled style="display:none" onclick="buildConfig();goStep(3)">Continue</button></div></div>
     </section>
 
     <section class="wizard-step-pane" data-pane="3">
       <div class="page-header" style="margin-bottom:16px"><div class="page-title" style="font-size:18px" id="configTitle">Configure slot</div><div class="page-sub">Choose a valid slot and Start Date. Booking dates are limited to 90 days ahead.</div></div>
+      <div class="small-note" id="placementPrompt">Select a placement above to see its options and the booking calendar.</div>
       <div class="config-grid">
         <div id="dynamicConfig"></div>
         <div>
@@ -981,8 +981,8 @@ const placements={
 };
 function selectPromote(el){ document.querySelectorAll('[data-promote]').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');state.promote=el.dataset.promote;state.placement=null;document.getElementById('next1').disabled=false;renderPlacements(); }
 function renderPlacements(){ const grid=document.getElementById('placementGrid'); grid.innerHTML=(placements[state.promote]||[]).map(p=>`<div class="placement-card" data-id="${p.id}" onclick="selectPlacement(this)"><div class="choice-title">${p.name}</div><div class="choice-desc">${p.desc}</div></div>`).join(''); document.getElementById('next2').disabled=true; }
-function selectPlacement(el){ document.querySelectorAll('.placement-card').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');state.placement=el.dataset.id;document.getElementById('next2').disabled=false; }
-function goStep(n){ state.step=n; document.querySelectorAll('.wizard-step-pane').forEach(p=>p.classList.toggle('active',Number(p.dataset.pane)===n)); document.querySelectorAll('.wizard-pill').forEach(p=>{const s=Number(p.dataset.step);p.classList.toggle('active',s===n);p.classList.toggle('done',s<n);}); window.scrollTo({top:0,behavior:'smooth'}); }
+function selectPlacement(el){ document.querySelectorAll('.placement-card').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');state.placement=el.dataset.id;document.getElementById('next2').disabled=false;buildConfig(); }
+function goStep(n){ if(n===3)n=2;state.step=n;document.querySelectorAll('.wizard-step-pane').forEach(p=>{const pane=Number(p.dataset.pane);p.classList.toggle('active',n===2?(pane===2||pane===3):pane===n);});const paneStep={1:1,2:2,3:2,4:3,5:4,6:5};document.querySelectorAll('.wizard-pill').forEach(p=>{const step=Number(p.dataset.step);const current=paneStep[n]||0;p.classList.toggle('active',step===current);p.classList.toggle('done',current>0&&step<current);});window.scrollTo({top:0,behavior:'smooth'}); }
 function configOptions(){
  const map={
   newdev:`<div class="field"><label>New Development property</label><select class="select" id="cfgProperty"><option>代々木 Residence Tower — New Development</option><option>Shinjuku Central Project — New Development</option></select></div><div class="field"><label>Homepage position</label><select class="select"><option>Position 1</option><option>Position 2</option><option>Position 3</option><option>Position 4</option><option>Position 5</option></select></div>`,
@@ -995,7 +995,7 @@ function configOptions(){
  };
  return map[state.placement]||'';
 }
-function buildConfig(){ const p=[...(placements.property||[]),...(placements.brand||[])].find(x=>x.id===state.placement); document.getElementById('configTitle').textContent='Configure slot — '+(p?.name||''); document.getElementById('dynamicConfig').innerHTML=configOptions(); calendarSelectedDate=''; buildCalendar(); document.getElementById('fullDateAction').classList.add('hidden'); state.startDate=null; document.getElementById('next3').disabled=true; }
+function buildConfig(){ const p=[...(placements.property||[]),...(placements.brand||[])].find(x=>x.id===state.placement);document.getElementById('placementPrompt').classList.toggle('hidden',!!p);document.getElementById('configTitle').textContent='Configure slot — '+(p?.name||'');document.getElementById('dynamicConfig').innerHTML=configOptions();calendarSelectedDate='';buildCalendar();document.getElementById('fullDateAction').classList.add('hidden');state.startDate=null;document.getElementById('next3').disabled=true; }
 function renderCityArea(v){ const s=document.getElementById('cityAreaPage'); if(!s)return; s.innerHTML=v==='city'?'<option>Shinjuku City</option><option>Shibuya City</option>':'<option>Nishi-Shinjuku Area</option><option>Yoyogi Area</option>'; }
 function updateHomeMatch(){ const note=document.getElementById('homeMatchNote'); if(!note)return; const property=document.getElementById('cfgProperty')?.selectedIndex||0; note.classList.toggle('hidden',property!==0); }
 // Demo availability relative to today; replace these ranges with booking availability data.
