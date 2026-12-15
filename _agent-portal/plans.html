@@ -853,6 +853,8 @@ body { background: var(--bg-page); min-height: 100vh; }
   .summary-row { grid-template-columns:1fr; gap:3px; }
 }
 
+
+.plan-change-block{font-size:12px;color:var(--status-danger-text);margin-top:8px;line-height:1.45}
 </style>
 
 <style>
@@ -942,7 +944,7 @@ body { background: var(--bg-page); min-height: 100vh; }
 
     <div class="plan-card lower-tier" data-plan="Silver" data-tier="1">
       <div class="plan-name">Silver</div>
-      <div class="plan-price">¥12,000 <span>/ configured cycle</span></div>
+      <div class="plan-price">¥12,000 <span>/ configured cycle · excl. tax</span></div>
       <div class="plan-features">
         <div class="plan-feat"><span class="feat-check">✓</span> Appraisal Lead entitlement</div>
         <div class="plan-feat"><span class="feat-check">✓</span> Coverage configured by plan</div>
@@ -955,7 +957,7 @@ body { background: var(--bg-page); min-height: 100vh; }
     <div class="plan-card current" data-plan="Gold" data-tier="2">
       <div class="plan-badge">Current</div>
       <div class="plan-name">Gold</div>
-      <div class="plan-price">¥28,000 <span>/ month</span></div>
+      <div class="plan-price">¥28,000 <span>/ month · excl. tax</span></div>
       <div class="plan-features">
         <div class="plan-feat"><span class="feat-check">✓</span> 5 Appraisal Leads / cycle (sample configured quota)</div>
         <div class="plan-feat"><span class="feat-check">✓</span> Plan coverage + Cart coverage</div>
@@ -966,17 +968,19 @@ body { background: var(--bg-page); min-height: 100vh; }
 
     <div class="plan-card" data-plan="Platinum" data-tier="3">
       <div class="plan-name">Platinum</div>
-      <div class="plan-price">¥65,000 <span>/ month</span></div>
+      <div class="plan-price">¥65,000 <span>/ month · excl. tax</span></div>
       <div class="plan-features">
         <div class="plan-feat"><span class="feat-check">✓</span> Unlimited Appraisal Lead cap</div>
         <div class="plan-feat"><span class="feat-check">✓</span> Client-initiated contact model</div>
         <div class="plan-feat"><span class="feat-check">✓</span> Frequency varies with rating and other factors</div>
       </div>
       <button class="btn btn-primary" onclick="openUpgrade('Platinum')">Upgrade now</button>
+      <div class="plan-change-block" data-plan-block="Platinum"></div>
       <div class="small-note" style="margin-top:8px">Upgrade takes effect immediately after successful payment. Unused Gold value is applied as a prorated credit.</div>
     </div>
   </div>
 
+    <div class="plan-card" data-plan="Platinum 12-month" data-tier="3"><div class="plan-name">Platinum 12-month</div><div class="plan-price">¥702,000 <span>/ 12 months · excl. tax</span></div><div class="plan-features"><div class="plan-feat"><span class="feat-check">✓</span> Platinum entitlements for 12 months</div></div><button class="btn btn-primary" onclick="openUpgrade('Platinum 12-month')">Upgrade now</button></div>
   <div class="grid-2" style="margin-top:22px;align-items:start">
     <div class="card">
       <div class="card-header"><div class="card-title">Plan change rules</div></div>
@@ -1006,6 +1010,7 @@ body { background: var(--bg-page); min-height: 100vh; }
     <div class="card-body"><div style="font-size:13px;line-height:1.6">Agency search ranking is calculated automatically from the subscribed plan and accumulated rating. There is no manual bidding, separate ranking purchase screen, or action required from the Agency.</div></div>
   </div>
 </div>
+<div class="small-note" style="margin-top:12px">Prices exclude consumption tax. Tax is added at checkout.</div>
 
 <div class="modal-overlay page-modal" id="changesModal">
   <div class="modal modal-small">
@@ -1027,17 +1032,19 @@ body { background: var(--bg-page); min-height: 100vh; }
     <div class="modal-header"><div class="modal-title">Upgrade Gold → Platinum</div><span class="modal-close" onclick="closeModal(this)">×</span></div>
     <div class="modal-body">
       <div style="font-size:13px;line-height:1.65">Platinum becomes active immediately after the upgrade payment succeeds. You are not charged the full Platinum price on top of the already-paid Gold amount for the overlapping period.</div>
-      <div class="proration-box">
+      <div class="proration-box" id="upgradeQuoteRows">
         <div class="proration-row"><span class="label">Current plan</span><span class="value">Gold · ¥28,000 / month</span></div>
         <div class="proration-row"><span class="label">Target plan</span><span class="value">Platinum · ¥65,000 / month</span></div>
         <div class="proration-row"><span class="label">Unused Gold value</span><span class="value">Calculated as prorated credit at checkout</span></div>
         <div class="proration-row"><span class="label">Platinum cost for remaining period</span><span class="value">Calculated at checkout</span></div>
         <div class="proration-row total"><span class="label">Due now</span><span class="value">Prorated Platinum cost − unused Gold credit</span></div>
       </div>
+      <div class="small-note" style="margin-top:10px">The credited amount only reduces this upgrade invoice. It is not a cash refund and is not kept as a balance.</div>
+      <div id="upgradeAutoRenew" class="small-note hidden" style="margin-top:8px">Auto-renewal will be turned on</div><div id="upgradeBlockedMessage" class="plan-change-block"></div>
       <div class="alert info" style="margin-top:14px;margin-bottom:0"><span class="alert-icon">ℹ️</span><div class="alert-content"><div class="alert-text"><strong>Same billing cycle:</strong> Apr 14 remains the cycle end date. The next renewal charges the full Platinum recurring price. The prorated credit is an invoice adjustment only, not a cash refund.</div></div></div>
       <div class="small-note" style="margin-top:10px">If the selected higher-tier variant uses a different billing cycle, a new cycle starts when the upgrade payment succeeds. If payment fails, Gold remains unchanged.</div>
     </div>
-    <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal(this)">Cancel</button><button class="btn btn-primary" onclick="continueUpgrade()">Continue to Stripe Checkout</button></div>
+    <div class="modal-footer"><button class="btn btn-outline" onclick="closeModal(this)">Cancel</button><button class="btn btn-primary" id="upgradeContinueBtn" onclick="continueUpgrade()">Continue</button></div>
   </div>
 </div>
 
@@ -1058,6 +1065,7 @@ body { background: var(--bg-page); min-height: 100vh; }
   </div>
 </div>
 
+<script src="../commerce-calc.js"></script>
 <script>
 function dismiss(el){ const target=el.closest('[data-dismissible]'); if(target) target.remove(); }
 function showToast(title, message, type='success'){
@@ -1072,20 +1080,17 @@ function openModal(id){ document.getElementById(id)?.classList.add('open'); }
 function closeModal(elOrId){ const m=typeof elOrId==='string'?document.getElementById(elOrId):elOrId.closest('.modal-overlay'); m?.classList.remove('open'); }
 document.addEventListener('click',e=>{ if(e.target.classList.contains('page-modal')) e.target.classList.remove('open'); });
 
-function confirmPlanRenewal(btn){
-  if(document.getElementById('subscriptionBadge').textContent==='Cancellation scheduled'){
-    showToast('Cancellation already scheduled','Gold will end on Apr 14 and will not renew.','warning');
-    return;
-  }
-  document.getElementById('autoRenewText').textContent='Will renew under new terms';
-  document.querySelectorAll('#renewalAlert .btn-primary').forEach(b=>{b.disabled=true;b.textContent='Confirmed'});
-  showToast('Renewal confirmed','The new Gold terms will apply from the next cycle.');
-}
-function openUpgrade(plan){ openModal('upgradeModal'); }
-function continueUpgrade(){
-  closeModal('upgradeModal');
-  showToast('Stripe Checkout','Proceeding to checkout. The final upgrade charge will use proration and the unused Gold credit.');
-}
+// MOCK ONLY
+const CYCLE_START='2026-03-15',CYCLE_END='2026-04-14',MOCK_NOW='2026-04-01',TAX_PCT=10;
+const PLANS={Free:{tier:0,cycleMonths:1,price:0},Silver:{tier:1,cycleMonths:1,price:12000},Gold:{tier:2,cycleMonths:1,price:25000},Platinum:{tier:3,cycleMonths:1,price:65000},'Platinum 12-month':{tier:3,cycleMonths:12,price:702000}};
+let currentPlan='Gold',selectedUpgradePlan=null,currentUpgradeQuote=null;
+function remainingFraction(){return (new Date(CYCLE_END)-new Date(MOCK_NOW))/(new Date(CYCLE_END)-new Date(CYCLE_START));}
+function applyPlanRules(){document.querySelectorAll('[data-plan]').forEach(card=>{const name=card.dataset.plan,target=PLANS[name];if(!target||name===currentPlan)return;const blocked=CommerceCalc.classifyPlanChange(PLANS[currentPlan],target)==='blocked';const button=card.querySelector('button');if(button)button.disabled=blocked;const hint=card.querySelector('[data-plan-block]');if(hint)hint.textContent=blocked?'This change is not available mid-cycle. You can change plan after the current cycle ends.':'';});}
+function renderUpgradePreview(){const target=PLANS[selectedUpgradePlan],sameCycle=target.cycleMonths===PLANS[currentPlan].cycleMonths;const q=CommerceCalc.upgradeQuote({oldPrice:PLANS[currentPlan].price,newPrice:target.price,remainingFraction:remainingFraction(),taxPct:TAX_PCT,sameCycle:sameCycle});currentUpgradeQuote=q;const rows=[['Unused value of current plan (credited)','¥'+q.credit.toLocaleString()],['New plan for the rest of this period','¥'+q.charge.toLocaleString()],['Due now (excl. tax)','¥'+q.dueNet.toLocaleString()],['Consumption tax (10%)','¥'+q.tax.toLocaleString()],['Total due now','¥'+q.dueGross.toLocaleString()],['Effective','Immediately after payment'],['Period ends',sameCycle?CYCLE_END:'2027-04-01'],['Renews at (excl. tax)','¥'+target.price.toLocaleString()],['Card charged','Visa •••• 4242']];document.getElementById('upgradeQuoteRows').innerHTML=rows.map(r=>'<div class="proration-row"><span class="label">'+r[0]+'</span><span class="value">'+r[1]+'</span></div>').join('');document.getElementById('upgradeContinueBtn').disabled=!q.allowed;document.getElementById('upgradeBlockedMessage').textContent=q.allowed?'':'This change is not available mid-cycle. You can change plan after the current cycle ends.';document.getElementById('upgradeAutoRenew').classList.toggle('hidden',document.getElementById('subscriptionBadge').textContent!=='Cancellation scheduled');document.querySelector('#upgradeModal .modal-title').textContent='Upgrade '+currentPlan+' → '+selectedUpgradePlan;}
+function confirmPlanRenewal(){keepPlan();}
+function keepPlan(){const badge=document.getElementById('subscriptionBadge'),btn=document.getElementById('cancelSubscriptionBtn');badge.className='badge active';badge.textContent='Active';document.getElementById('autoRenewText').textContent='Will renew on '+CYCLE_END;btn.disabled=false;btn.textContent='Cancel subscription';btn.onclick=()=>openModal('cancelModal');document.querySelector('#cancelZone .cancel-zone-text').textContent='Your subscription is active and will renew on '+CYCLE_END+'.';document.querySelectorAll('#renewalAlert .btn-primary').forEach(b=>{b.disabled=true;b.textContent='Confirmed'});showToast('Plan kept','Auto-renewal is on again. Your plan will renew on '+CYCLE_END+' at the then-current price.');}
+function openUpgrade(plan){selectedUpgradePlan=plan||'Platinum';if(CommerceCalc.classifyPlanChange(PLANS[currentPlan],PLANS[selectedUpgradePlan])!=='upgrade'){showToast('Plan change unavailable','This change is not available mid-cycle. You can change plan after the current cycle ends.','warning');return;}renderUpgradePreview();openModal('upgradeModal');}
+function continueUpgrade(){if(!currentUpgradeQuote||!currentUpgradeQuote.allowed)return;const total=currentUpgradeQuote.dueGross;closeModal('upgradeModal');showToast('Stripe Checkout','Proceeding to checkout for ¥'+total.toLocaleString()+'.');currentPlan=selectedUpgradePlan;document.getElementById('subscriptionBadge').className='badge active';document.getElementById('subscriptionBadge').textContent='Active';document.getElementById('autoRenewText').textContent='Will renew on '+CYCLE_END;const btn=document.getElementById('cancelSubscriptionBtn');btn.disabled=false;btn.textContent='Cancel subscription';btn.onclick=()=>openModal('cancelModal');applyPlanRules();}
 function confirmCancellation(){
   closeModal('cancelModal');
   document.getElementById('subscriptionBadge').className='badge pending';
@@ -1095,8 +1100,10 @@ function confirmCancellation(){
   btn.disabled=true; btn.textContent='Cancellation scheduled';
   const alert=document.getElementById('renewalAlert'); if(alert) alert.remove();
   document.getElementById('cancelZone').querySelector('.cancel-zone-text').textContent='Gold remains fully active until Apr 14. At cycle end the account returns to the baseline plan. Lower-tier plans are still unavailable until that expiration occurs.';
+  btn.disabled=false;btn.textContent='Keep Plan';btn.onclick=keepPlan;
   showToast('Cancellation scheduled','Gold stays active until Apr 14. No lower-tier plan has been scheduled.','warning');
 }
+applyPlanRules();
 </script>
 </div>
 </body>
