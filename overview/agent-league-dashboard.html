@@ -11,6 +11,8 @@
   /* Standalone module: only one page is shown, so .page is always active */
   body { padding: 20px 24px 32px; }
   .module-shell { max-width: 1600px; }
+
+  .score-config{margin-bottom:16px}.score-config-grid{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:12px;margin-top:14px}.score-weight{padding:12px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface)}.score-weight label{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:8px}.score-weight input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text);font:600 16px sans-serif}.score-weight .unit{font-size:11px;color:var(--muted);margin-top:5px}.score-config-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}.score-config-total{font-size:13px;font-weight:700}.score-config-total.invalid{color:#c0392b}.score-config-msg{font-size:12px;margin-top:8px;min-height:16px}.score-config-msg.error{color:#c0392b}.score-config-msg.success{color:#23834b}.score-config-actions{display:flex;gap:8px}@media(max-width:900px){.score-config-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.score-config-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -34,6 +36,22 @@
     </div>
 
     <div class="ccard" style="margin-bottom:16px">
+    <div class="ccard score-config" id="scoreWeightConfig">
+      <div class="c-title">Score Weight Configuration</div>
+      <div class="c-sub">Configure the percentage assigned to each Agency League scoring criterion. The total must equal 100% before saving.</div>
+      <div class="score-config-grid">
+        <div class="score-weight"><label for="weightListings">Current Listings</label><input id="weightListings" type="number" min="0" max="100" step="1" value="20"><div class="unit">Weight (%)</div></div>
+        <div class="score-weight"><label for="weightSales">Sales Volume</label><input id="weightSales" type="number" min="0" max="100" step="1" value="30"><div class="unit">Weight (%)</div></div>
+        <div class="score-weight"><label for="weightRating">Star Rating</label><input id="weightRating" type="number" min="0" max="100" step="1" value="20"><div class="unit">Weight (%)</div></div>
+        <div class="score-weight"><label for="weightResponse">Response Rate</label><input id="weightResponse" type="number" min="0" max="100" step="1" value="15"><div class="unit">Weight (%)</div></div>
+        <div class="score-weight"><label for="weightAdEfficiency">Ad Efficiency</label><input id="weightAdEfficiency" type="number" min="0" max="100" step="1" value="15"><div class="unit">Weight (%)</div></div>
+      </div>
+      <div class="score-config-footer">
+        <div><div class="score-config-total" id="weightTotal">Total: 100%</div><div class="score-config-msg" id="weightConfigMessage" role="status" aria-live="polite">Default weights are applied.</div></div>
+        <div class="score-config-actions"><button type="button" class="btn btn-out" id="resetScoreWeights">Reset</button><button type="button" class="btn btn-out" id="saveScoreWeights">Save Configuration</button></div>
+      </div>
+    </div>
+
       <div class="c-title">Leaderboard</div>
       <div class="c-sub">Ranked by composite score · Click column header to sort</div>
       <div style="overflow-x:auto;">
@@ -99,6 +117,28 @@
 <script>
 // Per-tab init for league
 (function() {
+
+  // Score weight configuration. Standalone mockup persistence is browser-local.
+  const scoreWeightDefaults={listings:20,sales:30,rating:20,response:15,adEfficiency:15};
+  const scoreWeightFields={listings:'weightListings',sales:'weightSales',rating:'weightRating',response:'weightResponse',adEfficiency:'weightAdEfficiency'};
+  const scoreWeightStorageKey='yuushi.agencyLeague.scoreWeights';
+  const weightTotalEl=document.getElementById('weightTotal');
+  const weightMessageEl=document.getElementById('weightConfigMessage');
+  const saveWeightsBtn=document.getElementById('saveScoreWeights');
+  function readScoreWeights(){return Object.fromEntries(Object.entries(scoreWeightFields).map(([key,id])=>[key,document.getElementById(id).value.trim()===''?NaN:Number(document.getElementById(id).value)]));}
+  function scoreWeightsTotal(weights){return Object.values(weights).reduce((sum,value)=>sum+(Number.isFinite(value)?value:0),0);}
+  function updateWeightValidation(){
+    const weights=readScoreWeights(), valuesValid=Object.values(weights).every(value=>Number.isInteger(value)&&value>=0&&value<=100), total=scoreWeightsTotal(weights), valid=valuesValid&&total===100;
+    weightTotalEl.textContent='Total: '+total+'%'; weightTotalEl.classList.toggle('invalid',!valid); saveWeightsBtn.disabled=!valid; saveWeightsBtn.style.opacity=valid?'1':'.5'; saveWeightsBtn.style.cursor=valid?'pointer':'not-allowed';
+    if(!valid){weightMessageEl.textContent=!valuesValid?'Enter whole-number percentages from 0 to 100.':'The total must equal exactly 100% to save.';weightMessageEl.className='score-config-msg error';}
+    else{weightMessageEl.textContent='Total is valid. You can save this configuration.';weightMessageEl.className='score-config-msg';}
+    return valid;
+  }
+  Object.values(scoreWeightFields).forEach(id=>document.getElementById(id).addEventListener('input',updateWeightValidation));
+  try{const stored=JSON.parse(localStorage.getItem(scoreWeightStorageKey)||'null');if(stored&&Object.keys(scoreWeightFields).every(key=>Number.isInteger(stored[key])&&stored[key]>=0&&stored[key]<=100)&&scoreWeightsTotal(stored)===100){Object.entries(scoreWeightFields).forEach(([key,id])=>document.getElementById(id).value=stored[key]);weightMessageEl.textContent='Previously saved configuration loaded from this browser.';}}catch(error){console.warn('Unable to load saved Agency League score weights.',error);}
+  updateWeightValidation();
+  saveWeightsBtn.addEventListener('click',()=>{if(!updateWeightValidation())return;try{localStorage.setItem(scoreWeightStorageKey,JSON.stringify(readScoreWeights()));weightMessageEl.textContent='Score weight configuration saved in this browser.';weightMessageEl.className='score-config-msg success';}catch(error){weightMessageEl.textContent='Unable to save configuration in this browser.';weightMessageEl.className='score-config-msg error';}});
+  document.getElementById('resetScoreWeights').addEventListener('click',()=>{Object.entries(scoreWeightFields).forEach(([key,id])=>document.getElementById(id).value=scoreWeightDefaults[key]);updateWeightValidation();weightMessageEl.textContent='Default weights restored. Save to apply them.';});
   // Table
     const agents=[
       {rank:1,name:'Sakura Realty Co.',region:'Tokyo',listings:84,spend:'¥840K',rating:'4.8★',resp:'96%',plan:'Gold',score:94.2},
