@@ -12,7 +12,7 @@
   body { padding: 20px 24px 32px; }
   .module-shell { max-width: 1600px; }
 
-  .score-config{margin-bottom:16px}.score-config-grid{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:12px;margin-top:14px}.score-weight{padding:12px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface)}.score-weight label{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:8px}.score-weight input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text);font:600 16px sans-serif}.score-weight .unit{font-size:11px;color:var(--muted);margin-top:5px}.score-config-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}.score-config-total{font-size:13px;font-weight:700}.score-config-total.invalid{color:#c0392b}.score-config-msg{font-size:12px;margin-top:8px;min-height:16px}.score-config-msg.error{color:#c0392b}.score-config-msg.success{color:#23834b}.score-config-actions{display:flex;gap:8px}@media(max-width:900px){.score-config-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.score-config-grid{grid-template-columns:1fr}}
+  .period-custom{display:none;align-items:center;gap:6px}.period-custom.active{display:flex}.period-custom input{min-width:125px}\n  .score-config{margin-bottom:16px}.score-config-grid{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:12px;margin-top:14px}.score-weight{padding:12px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface)}.score-weight label{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:8px}.score-weight input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text);font:600 16px sans-serif}.score-weight .unit{font-size:11px;color:var(--muted);margin-top:5px}.score-config-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}.score-config-total{font-size:13px;font-weight:700}.score-config-total.invalid{color:#c0392b}.score-config-msg{font-size:12px;margin-top:8px;min-height:16px}.score-config-msg.error{color:#c0392b}.score-config-msg.success{color:#23834b}.score-config-actions{display:flex;gap:8px}@media(max-width:900px){.score-config-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.score-config-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -20,7 +20,7 @@
 <div class="page-hdr">
       <div><div class="page-title">Agency League Table</div><div class="page-sub">Competitive performance ranking · Composite score 0–100</div></div>
       <div class="ctrl-row">
-        <select class="ctrl"><option>This Month</option><option>Last Month</option><option>Last Quarter</option><option>Last Year</option></select>
+        <select class="ctrl" id="leaguePeriod"><option value="this-month">This Month</option><option value="last-month">Last Month</option><option value="this-quarter">This Quarter</option><option value="last-quarter">Last Quarter</option><option value="this-year">This Year</option><option value="last-year">Last Year</option><option value="custom">Custom Date Range</option></select><div class="period-custom" id="leagueCustomPeriod"><input type="date" class="ctrl" id="leagueStartDate" aria-label="Start date"><span>to</span><input type="date" class="ctrl" id="leagueEndDate" aria-label="End date"></div>
         <select class="ctrl"><option>All Regions</option><option>Tokyo</option><option>Osaka</option><option>Fukuoka</option></select>
         <select class="ctrl"><option>All Tiers</option><option>Free</option><option>Bronze</option><option>Silver</option><option>Gold</option></select>
         <input type="text" class="ctrl" placeholder="Search agency..." style="padding:6px 10px;font-family:sans-serif;font-size:12px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);">
@@ -118,6 +118,27 @@
 // Per-tab init for league
 (function() {
 
+  // Period quick filters. Custom dates are shown only when Custom Date Range is selected.
+  const leaguePeriod=document.getElementById('leaguePeriod');
+  const leagueCustomPeriod=document.getElementById('leagueCustomPeriod');
+  const leagueStartDate=document.getElementById('leagueStartDate');
+  const leagueEndDate=document.getElementById('leagueEndDate');
+  leaguePeriod.addEventListener('change',()=>{
+    const custom=leaguePeriod.value==='custom';
+    leagueCustomPeriod.classList.toggle('active',custom);
+    leagueStartDate.required=custom; leagueEndDate.required=custom;
+    if(custom){leagueStartDate.focus();}
+  });
+  function validateLeagueCustomPeriod(){
+    if(leaguePeriod.value!=='custom')return true;
+    const valid=!!leagueStartDate.value&&!!leagueEndDate.value&&leagueStartDate.value<=leagueEndDate.value;
+    leagueStartDate.setCustomValidity(valid?'':'Select a valid start date.');
+    leagueEndDate.setCustomValidity(valid?'':'End date must be on or after the start date.');
+    if(!valid){(leagueStartDate.value?leagueEndDate:leagueStartDate).reportValidity();}
+    return valid;
+  }
+  leagueStartDate.addEventListener('change',validateLeagueCustomPeriod);
+  leagueEndDate.addEventListener('change',validateLeagueCustomPeriod);
   // Score weight configuration. Standalone mockup persistence is browser-local.
   const scoreWeightDefaults={listings:20,sales:30,rating:20,response:15,adEfficiency:15};
   const scoreWeightFields={listings:'weightListings',sales:'weightSales',rating:'weightRating',response:'weightResponse',adEfficiency:'weightAdEfficiency'};
