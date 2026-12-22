@@ -393,7 +393,7 @@
         border: 1px solid transparent;
         white-space: nowrap;
       }
-      .badge-google {
+      .badge-source {
         background: #ebf3ff;
         color: var(--badge-blue);
         border-color: #bcd6f5;
@@ -550,13 +550,13 @@
       <div>
         <h1>Master Data — Region &amp; Station</h1>
       </div>
-      <button class="btn btn-gold" id="syncBtn" onclick="syncFromGoogle()">
-        <i class="fas fa-rotate"></i> Sync from Google Maps
+      <button class="btn btn-gold" id="syncBtn" onclick="syncFromSource()">
+        <i class="fas fa-rotate"></i> Sync from source data
       </button>
     </div>
 
     <div class="sync-banner" id="syncBanner">
-      <i class="fas fa-rotate spin"></i> Syncing data from Google Maps. Please
+      <i class="fas fa-rotate spin"></i> Syncing data from source. Please
       wait.
     </div>
 
@@ -605,7 +605,7 @@
           </select>
           <select id="fStatus" onchange="renderTable()">
             <option value="">Status: All</option>
-            <option value="google">Google Source</option>
+            <option value="source">Official Source</option>
             <option value="edited">Manually Edited</option>
           </select>
           <button class="btn btn-ghost btn-sm" onclick="resetFilters()">
@@ -766,11 +766,11 @@
           nameEn,
           company: extra.company || "",
           parent: extra.parent || "",
-          is_google_source: true,
+          is_source_data: true,
           is_manually_edited: !!edited,
           sync_mode: sync, // "auto" | "locked"
-          gOrigJp: nameJp, // original Google label (for Reset to Google)
-          gOrigEn: nameEn,
+          sourceNameJp: nameJp, // original source label (for Reset to source)
+          sourceNameEn: nameEn,
           _v: 1, // version for optimistic-concurrency conflict detection
         };
       }
@@ -965,14 +965,14 @@
       function getFilteredRows() {
         const q = ($("fSearch").value || "").toLowerCase().trim();
         const fs = $("fSync").value; // "", "auto", "locked"
-        const fst = $("fStatus").value; // "", "google", "edited"
+        const fst = $("fStatus").value; // "", "source", "edited"
         return (data[currentLevel] || []).filter((r) => {
           if (currentLevel === "city" && r.parent !== selPrefecture)
             return false;
           if (currentLevel === "ward" && r.parent !== selCity) return false;
           if (currentLevel === "station" && r.parent !== selLine) return false;
           if (fs && r.sync_mode !== fs) return false;
-          if (fst === "google" && r.is_manually_edited) return false;
+          if (fst === "source" && r.is_manually_edited) return false;
           if (fst === "edited" && !r.is_manually_edited) return false;
           if (
             q &&
@@ -994,7 +994,7 @@
       function statusBadge(r) {
         return r.is_manually_edited
           ? '<span class="badge badge-edited"><i class="fas fa-pen-nib"></i> Manually Edited</span>'
-          : '<span class="badge badge-google"><i class="fab fa-google"></i> Google Source</span>';
+          : '<span class="badge badge-source"><i class="fas fa-database"></i> Official Source</span>';
       }
       function syncBadge(r) {
         return r.sync_mode === "auto"
@@ -1058,7 +1058,7 @@
               <button class="btn btn-ghost btn-sm" onclick="cancelEdit()">Cancel</button>`;
             } else {
               const resetBtn = r.is_manually_edited
-                ? `<button class="btn btn-danger btn-sm" ${syncing ? "disabled" : ""} onclick="resetToGoogle('${esc(r.id)}')"><i class="fas fa-rotate-left"></i> Reset to Google</button>`
+                ? `<button class="btn btn-danger btn-sm" ${syncing ? "disabled" : ""} onclick="resetToSource('${esc(r.id)}')"><i class="fas fa-rotate-left"></i> Reset to source</button>`
                 : "";
               actions = `
               <button class="btn btn-sm" ${syncing ? "disabled" : ""} onclick="openEdit('${esc(r.id)}')"><i class="fas fa-pen"></i> Edit</button>
@@ -1120,8 +1120,8 @@
             const row = {
               id: currentLevel + "-manual-" + Date.now(),
               nameJp: jp, nameEn: en, company, parent,
-              is_google_source: false, is_manually_edited: true,
-              sync_mode: "locked", gOrigJp: jp, gOrigEn: en, _v: 1
+              is_source_data: false, is_manually_edited: true,
+              sync_mode: "locked", sourceNameJp: jp, sourceNameEn: en, _v: 1
             };
             data[currentLevel] = data[currentLevel] || [];
             data[currentLevel].push(row);
@@ -1221,46 +1221,46 @@
         );
       }
 
-      // ---------- reset to google ----------
-      function resetToGoogle(id) {
+      // ---------- reset to source ----------
+      function resetToSource(id) {
         if (syncing) return;
         openModal({
-          title: "Reset to Google data?",
+          title: "Reset to source data?",
           message:
-            "Reset this label to Google data? Your manual edit will be lost.",
+            "Reset this label to source data? Your manual edit will be lost.",
           confirmLabel: "Reset",
           danger: true,
-          onConfirm: () => doResetToGoogle(id),
+          onConfirm: () => doResetToSource(id),
         });
       }
-      function doResetToGoogle(id) {
+      function doResetToSource(id) {
         if (syncing) return;
         const r = findRow(currentLevel, id);
         if (!r) return;
-        r.nameJp = r.gOrigJp;
-        r.nameEn = r.gOrigEn;
+        r.nameJp = r.sourceNameJp;
+        r.nameEn = r.sourceNameEn;
         r.is_manually_edited = false;
-        r.is_google_source = true;
+        r.is_source_data = true;
         r.sync_mode = "auto";
         r._v = (r._v || 1) + 1;
         persist();
         renderTable();
-        toast("Label reset to Google data.");
+        toast("Label reset to source data.");
       }
 
-      // ---------- sync from google maps ----------
-      function syncFromGoogle() {
+      // ---------- sync from source data ----------
+      function syncFromSource() {
         if (syncing) return;
         openModal({
-          title: "Sync from Google Maps?",
+          title: "Sync from source data?",
           message:
-            "Sync data from Google Maps? Rows set to Manually Locked will not be updated.",
+            "Sync data from source data? Rows set to Manually Locked will not be updated.",
           confirmLabel: "Sync",
           danger: false,
-          onConfirm: doSyncFromGoogle,
+          onConfirm: doSyncFromSource,
         });
       }
-      function doSyncFromGoogle() {
+      function doSyncFromSource() {
         if (syncing) return;
         syncing = true;
         editId = null;
@@ -1275,10 +1275,10 @@
           LEVELS.forEach((l) => {
             (data[l.key] || []).forEach((r) => {
               if (r.sync_mode === "auto") {
-                // pull fresh label from Google source
-                r.nameJp = r.gOrigJp;
-                r.nameEn = r.gOrigEn;
-                r.is_google_source = true;
+                // pull fresh label from source data
+                r.nameJp = r.sourceNameJp;
+                r.nameEn = r.sourceNameEn;
+                r.is_source_data = true;
                 r.is_manually_edited = false;
                 r._v = (r._v || 1) + 1;
                 updated++;
