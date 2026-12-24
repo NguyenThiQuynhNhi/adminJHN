@@ -137,11 +137,11 @@ n>
     $("rows").innerHTML=items.map(t=>{
       const deadline=deadlineFor(t);
       const status=responseStatus(t,deadline);
-      const pending=t.clientResponseState==="awaiting"&&!t.review&&deadline!==null&&now()<=deadline;
-      const urgent=pending&&deadline!==null&&deadline-now()<3*DAY;
+      const awaiting=t.clientResponseState==="awaiting"&&!t.review;
+      const pending=awaiting&&deadline!==null&&now()<=deadline;
+      const urgent=pending&&deadline-now()<3*DAY;
       const review=t.review;
       const editAllowed=!!review&&Number(review.editCount||0)<1;
-      const expired=deadline!==null&&now()>deadline;
       const deadlineHtml=deadline
         ?'<div class="deadline '+(urgent?'urgent':'')+'"><span class="deadline-dot"></span>'+(urgent?'Less than 3 days remaining':'Submit by '+dateText(deadline))+'</div>'
         :'<div class="deadline urgent">Response deadline is unavailable. This request cannot be submitted until its request timestamp is available.</div>';
@@ -156,7 +156,7 @@ n>
       return '<article class="card">'+
         '<div class="card-head"><div><h2 class="property">'+esc(t.propertyName||"Property")+'</h2><p class="agency">'+esc(t.agencyName||"Agency")+'</p></div><span class="status '+status.cls+'">'+esc(status.label)+'</span></div>'+
         '<div class="meta"><div class="meta-item"><small>Transaction date</small><strong>'+dateText(t.soldDate)+'</strong></div><div class="meta-item"><small>Transaction type</small><strong>'+(isRental(t)?"Rental":"Purchase")+'</strong></div></div>'+
-        (pending?deadlineHtml:"")+
+        (awaiting?deadlineHtml:"")+
         (pending?'<div class="actions"><button class="primary" type="button" data-review-action="submit" data-id="'+esc(t.transactionId)+'">Confirm transaction & submit review</button><button type="button" data-review-action="deny" data-id="'+esc(t.transactionId)+'">I did not transact with this agency</button></div>':"")+
         reviewHtml+
         '</article>';
