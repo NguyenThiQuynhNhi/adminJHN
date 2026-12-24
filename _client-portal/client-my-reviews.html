@@ -112,11 +112,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
   }
   function render(){
     const items=transactions();
-    const dueSoon=items.filter(t=>{
+    const pendingItems=items.filter(t=>{
       const deadline=deadlineFor(t);
-      return t.clientResponseState==="awaiting"&&!t.review&&deadline&&deadline>now()&&deadline-now()<3*DAY;
+      return t.clientResponseState==="awaiting"&&!t.review&&(!deadline||now()<=deadline);
+    });
+    const dueSoon=pendingItems.filter(t=>{
+      const deadline=deadlineFor(t);
+      return deadline&&deadline>now()&&deadline-now()<3*DAY;
     }).length;
-    $("notice").hidden=!items.some(t=>t.clientResponseState==="awaiting"&&!t.review);
+    $("notice").hidden=!pendingItems.length;
     $("notice").innerHTML="<strong>You can now submit your review"+(dueSoon?' <span class="notice-count">'+dueSoon+"</span>":"")+"</strong>Submit your review within 30 days from the date this request was sent.";
     if(!items.length){
       $("rows").innerHTML='<div class="empty">There are no review requests associated with your account.</div>';
@@ -127,8 +131,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
       const status=responseStatus(t,deadline);
       const pending=t.clientResponseState==="awaiting"&&!t.review&&(!deadline||now()<=deadline);
       const expired=t.clientResponseState==="awaiting"&&!t.review&&deadline&&now()>deadline;
-      const daysLeft=deadline?Math.ceil((deadline-now())/DAY):null;
-      const urgent=pending&&daysLeft!==null&&daysLeft<3;
+      const urgent=pending&&deadline!==null&&deadline-now()<3*DAY;
       const review=t.review;
       const editAllowed=!!review&&Number(review.editCount||0)<1;
       const deadlineHtml=deadline
@@ -139,14 +142,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
         reviewHtml='<div class="review-box"><strong>Your review · '+esc(review.rating)+'/5</strong>'+
           '<div class="review-comment">'+esc(review.comment||"No comment provided.")+'</div>'+
           '<div class="review-meta">'+(review.isAnonymous?"Displayed as Anonymous":"Displayed with your name")+' · Submitted '+dateText(review.submittedAt)+'</div>'+
-          (editAllowed?'<div class="actions"><button type="button" onclick="editReview(\\''+esc(t.transactionId)+'\\')">Edit review (1 edit remaining)</button></div>':'<div class="review-meta">The one-time edit has been used.</div>')+
+          (editAllowed?'<div class="actions"><button type="button" data-review-action="edit" data-id="'+esc(t.transactionId)+'">Edit review (1 edit remaining)</button></div>':'<div class="review-meta">The one-time edit has been used.</div>')+
           '</div>';
       }
       return '<article class="card">'+
         '<div class="card-head"><div><h2 class="property">'+esc(t.propertyName||"Property")+'</h2><p class="agency">'+esc(t.agencyName||"Agency")+'</p></div><span class="status '+status.cls+'">'+esc(status.label)+'</span></div>'+
         '<div class="meta"><div class="meta-item"><small>Transaction date</small><strong>'+dateText(t.soldDate)+'</strong></div><div class="meta-item"><small>Transaction type</small><strong>'+(isRental(t)?"Rental":"Purchase")+'</strong></div></div>'+
         (pending?deadlineHtml:expired?deadlineHtml:"")+
-        (pending?'<div class="actions"><button class="primary" type="button" onclick="openReview(\\''+esc(t.transactionId)+'\\')">Confirm transaction & submit review</button><button type="button" onclick="denyTransaction(\\''+esc(t.transactionId)+'\\')">I did not transact with this agency</button></div>':"")+
+        (pending?'<div class="actions"><button class="primary" type="button" data-review-action="submit" data-id="'+esc(t.transactionId)+'">Confirm transaction & submit review</button><button type="button" data-review-action="deny" data-id="'+esc(t.transactionId)+'">I did not transact with this agency</button></div>':"")+
         (t.clientResponseState==="denied"?'<p class="review-meta">You reported that this transaction did not take place with this Agency. A review cannot be submitted for this request.</p>':"")+
         reviewHtml+
         '</article>';
@@ -254,9 +257,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
       render();
     },"I did not transact");
   }
-  window.openReview=openReview;
-  window.editReview=editReview;
-  window.denyTransaction=denyTransaction;
+  $("rows").addEventListener("click",event=>{
+    const button=event.target.closest("[data-review-action]");
+    if(!button)return;
+    const id=button.dataset.id;
+    if(button.dataset.reviewAction==="submit")openReview(id);
+    else if(button.dataset.reviewAction==="edit")editReview(id);
+    else if(button.dataset.reviewAction==="deny")denyTransaction(id);
+  });
   render();
 })();
 </script>
